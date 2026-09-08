@@ -1,4 +1,5 @@
-/app/config.py
+AGENTS.md
+/app/credentials.py
 /*.command
 /generate_link.py
 .idea
