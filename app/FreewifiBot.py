@@ -1,5 +1,7 @@
+import hmac
 from time import sleep
 
+import requests
 import telebot
 import flask
 
@@ -18,6 +20,11 @@ scheduler.start()
 
 @app.route(config.WEBHOOK_URL_PATH, methods=['POST'])
 def webhook():
+    secret = flask.request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+    if not hmac.compare_digest(secret, config.WEBHOOK_SECRET):
+        server.warning('Rejected a webhook request with a missing or wrong secret')
+        flask.abort(403)
+
     if flask.request.headers.get('content-type') == 'application/json':
         server.debug(f'Received {flask.request}')
         json_string = flask.request.get_data().decode('utf-8')
@@ -33,7 +40,23 @@ bot.remove_webhook()
 
 sleep(1)
 
-bot.set_webhook(url=config.WEBHOOK_URL_BASE + config.WEBHOOK_URL_PATH)
+# pyTelegramBotAPI 4.4.0 predates Bot API 6.1, so its set_webhook cannot send
+# secret_token. Calling the API directly avoids upgrading the library.
+_response = requests.post(
+    f'https://api.telegram.org/bot{config.BOT_TOKEN}/setWebhook',
+    json={
+        'url': config.WEBHOOK_URL_BASE + config.WEBHOOK_URL_PATH,
+        'secret_token': config.WEBHOOK_SECRET,
+    },
+    timeout=10,
+)
+if not _response.ok or not _response.json().get('ok'):
+    # The description never contains the token; the request URL that does is not logged.
+    server.error(
+        f'setWebhook failed: HTTP {_response.status_code} '
+        f'{_response.json().get("description") if _response.content else ""}'
+    )
+
 server.info(f'Webhook set: {bot.get_webhook_info()}')
 
 import signal
