@@ -3,11 +3,13 @@ We would need to introduce some minor improvements, so let's keep them compatibl
 
 # Production
 
-The live bot is `/home/wifi/projects/freewifi/FreewifiBot` on host `freewifi`. That checkout is branch `debugging-with-user-signals` (two extra commits on top of `master`). Merge `origin/master` into that branch. Do not check out `master` on the server.
+The live bot is `/home/wifi/projects/freewifi/FreewifiBot` on host `freewifi`. That checkout tracks `master`, so a code deploy there is `git pull --ff-only`. It sat on a `debugging-with-user-signals` branch until 2026-12-15, when those commits reached `master` and the branch was deleted; a note telling you to merge into it is out of date.
 
 `app/config.py` is committed (alert window, CPO/DIR user ids, webhook host). `app/credentials.py` is gitignored (`BOT_TOKEN`, `PROD_DB`). Copy from `app/credentials.py.example` if missing.
 
-Compose mounts `FreewifiBot/app` and `gunicorn.conf.py` into the container, plus `logs` and `databases`. After the first recreate with those mounts, code and `config.py` deploys are `git pull` / merge in `FreewifiBot`. Rebuild the `telegram-bot` image only when `requirements.txt` or the Dockerfile change. Recreate only the `telegram-bot` service.
+Compose mounts `FreewifiBot/app` and `gunicorn.conf.py` into the container, plus `logs` and `databases`. After the first recreate with those mounts, code and `config.py` deploys are a `git pull` in `FreewifiBot`. Rebuild the `telegram-bot` image only when `requirements.txt` or the Dockerfile change. Recreate only the `telegram-bot` service.
+
+`gunicorn.conf.py` is mounted as a single file, so the container keeps the inode it started with. A `git pull` that rewrites that file leaves the running container on the old settings until it is recreated. Code under `app/` does not have this problem: it is a directory mount, and `reload = True` picks it up.
 
 # Logs
 
