@@ -9,10 +9,16 @@ The live bot is `/home/wifi/projects/freewifi/FreewifiBot` on host `freewifi`. T
 
 Compose mounts `FreewifiBot/app` and `gunicorn.conf.py` into the container, plus `logs` and `databases`. After the first recreate with those mounts, code and `config.py` deploys are `git pull` / merge in `FreewifiBot`. Rebuild the `telegram-bot` image only when `requirements.txt` or the Dockerfile change. Recreate only the `telegram-bot` service.
 
+# Logs
+
+`gunicorn`'s error log, the `Server` logger and `ErrLog` write to stderr, so `docker logs freewifi-telegram-bot-1` carries the boot, webhook and traceback output, and the compose service rotates it at 50 MB with 5 files. They are lost when the container is recreated.
+
+`MessageLogger` and `SQLLog` stay on files under the bind-mounted `logs/`, which the container writes directly on the host: `logs/users/<id>/<id>.log` per bot user, and `logs/sql/sql.log` rotated at 10 MB with 10 backups. The per-user files hold message text and the phone number from a contact message, which is why they are not on stderr, where the `docker` group and anything built on it could read them. Nothing rotates or expires them.
+
 # Webhook boot and the restart policy
 
 `app/FreewifiBot.py` calls `bot.remove_webhook()` and `bot.set_webhook(...)` at import time. `remove_webhook()` is `setWebhook` with an empty `url=`. If `api.telegram.org:443` times out (15s), gunicorn reports `Worker failed to boot` and exits.
 
 The compose service is `restart: unless-stopped` (changed 2026-12-15 in `freewifi-docker`; it was `restart: no`, which left a failed boot `Exited`). Docker retries with a growing backoff, and since each attempt costs at least the 15s timeout, a long Telegram outage shows as a flapping container rather than a stopped one. `restart-notifier` still restarts `freewifi-telegram-bot-1` at midnight UTC and once on its own startup.
 
-After any `docker compose up` / recreate of `telegram-bot`, confirm the container is still `Up` and `logs/server.log` has `Webhook set`. A timeout is a Telegram reachability blip, not a bad `credentials.py`. From the bot image, IPv6 to `api.telegram.org` may fail with `Cannot assign requested address`; IPv4 works.
+After any `docker compose up` / recreate of `telegram-bot`, confirm the container is still `Up` and `docker logs freewifi-telegram-bot-1` shows `Webhook set`. A timeout is a Telegram reachability blip, not a bad `credentials.py`. From the bot image, IPv6 to `api.telegram.org` may fail with `Cannot assign requested address`; IPv4 works.
