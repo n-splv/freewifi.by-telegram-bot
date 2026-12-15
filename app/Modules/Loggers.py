@@ -27,7 +27,7 @@ class ErrLog:
 
     def __init__(self, function):
         self.function = function
-        self.add_handlers()  # stream=True for debug
+        self.add_handlers(file=False, stream=True)
 
     def __call__(self, *args, **kwargs):
         try:
@@ -107,9 +107,9 @@ class _ServerLog:
             return
 
         formatter = logging.Formatter('%(asctime)s:%(name)s:%(levelname)s: %(message)s')
-        file_handler = logging.FileHandler('logs/server.log')
-        file_handler.setFormatter(formatter)
-        self.logger.addHandler(file_handler)
+        handler = logging.StreamHandler()
+        handler.setFormatter(formatter)
+        self.logger.addHandler(handler)
 
 
 class SQLLog:
