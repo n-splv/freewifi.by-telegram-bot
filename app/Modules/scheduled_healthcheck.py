@@ -1,5 +1,3 @@
-import datetime
-
 from flask_apscheduler import APScheduler
 import pandas as pd
 import pymysql.cursors
@@ -7,7 +5,6 @@ import pymysql.cursors
 from Modules.Bot import bot
 from Modules.BotDatabase import Hotspots
 from config import (
-    CPO_USERID,
     DIR_USERID,
     DAYS_OFFLINE_FOR_ALERT,
     MAX_MESSAGE_TEXT_LENGTH,
@@ -64,18 +61,20 @@ def df_to_text_batches(df: pd.DataFrame) -> list[str]:
     return text_batches
 
 
-@scheduler.task('cron', id='run_healthcheck', hour=7)
-def run_healthcheck():
+def send_healthcheck_alerts(userid: int, *, notify_if_empty: bool = False):
     df = get_problematic_hotspots()
     if df.empty:
+        if notify_if_empty:
+            bot.send_message(
+                userid,
+                f"No hotspots offline for {DAYS_OFFLINE_FOR_ALERT}+ days.",
+            )
         return
 
-    userids = [DIR_USERID]
-    if datetime.date.today().day % 5 == 0:
-        userids.append(CPO_USERID)
+    for text in df_to_text_batches(df):
+        bot.send_message(userid, text)
 
-    text_batches = df_to_text_batches(df)
 
-    for userid in userids:
-        for text in text_batches:
-            bot.send_message(userid, text)
+@scheduler.task('cron', id='run_healthcheck', hour=7)
+def run_healthcheck():
+    send_healthcheck_alerts(DIR_USERID)

@@ -1,4 +1,4 @@
-from . import start, menu, logout, support, stats
+from . import start, menu, logout, support, stats, alerts
 from Modules import bot
 from Modules.BotDatabase import User
 
