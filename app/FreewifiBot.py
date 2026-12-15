@@ -58,23 +58,3 @@ if not _response.ok or not _response.json().get('ok'):
     )
 
 server.info(f'Webhook set: {bot.get_webhook_info()}')
-
-import signal
-import os
-from debug import register_cache_dumper
-from Modules import bot, UsersCache
-
-@app.before_first_request
-def _setup_signal_dumper() -> None:
-    """
-    Register the SIGUSR2 handler in *this* worker,
-    dumping `UsersCache.states` and `bot` to /tmp/cache_dump.pkl.
-    """
-    register_cache_dumper({
-        "states": UsersCache.states,
-        "bot_handlers": bot.message_handlers,
-    }, signal_type=signal.SIGUSR2)
-    # confirmation log will go to gunicorn.errorlog
-    print(f"[signal_dumper] registered in PID {os.getpid()}")
-
-
