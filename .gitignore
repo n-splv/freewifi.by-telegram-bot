@@ -282,3 +282,6 @@ dmypy.json
 cython_debug/
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,pycharm,python
+
+# Private local files, including credentials and data extracts
+/local-workspace/
